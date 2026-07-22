@@ -44,5 +44,5 @@ COPY .python-version .
 RUN apt-get install -y libmariadb-dev && uv sync --frozen --no-dev
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')"]
+     CMD ["uv", "run", "--no-sync", "python", "-c", "\"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')\""]
 CMD ["uv", "run", "--no-sync", "gunicorn", "--log-level", "info", "-w", "1", "--timeout", "600", "-b", "0.0.0.0:8080", "pmwui:create_app()"]
