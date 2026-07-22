@@ -20,6 +20,14 @@ class Scheduler:
         self.work = work
         self.workers.append(threading.Thread(target=self.worker))
 
+    def db_resubmit_got_jobs(self):
+        """Resubmit all 'GOT' jobs in the cmd_queue to 'SUB'"""
+        db = self.db_get()
+        with db.cursor() as cursor:
+            result = cursor.execute("UPDATE cmd_queue SET status=? WHERE status=?", ("SUB", "GOT"))
+            logger.info(f"Resubmitted {cursor.rowcount} job(s)")
+            db.commit()
+
     def db_get(self):
         db = mariadb.connect(
             host=self.app.config["DATABASE_HOST"],
@@ -46,7 +54,8 @@ class Scheduler:
                     )
                 except Exception:
                     logger.exception(f"An error occured while executing job: {job}.")
-                self.delete(job[0])
+                finally:
+                    self.delete(job[0])
             else:
                 logger.info("Scheduling is waiting for work")
                 self.event.wait()

@@ -63,6 +63,7 @@ def create_app(test_config=None):
     app.add_url_rule("/", endpoint="index")
 
     app.scheduler = Scheduler(app.config, app, run_pm)
+    app.scheduler.db_resubmit_got_jobs()
 
     # hack to prevent the scheduler running for setup commands (not ideal)
     if not ("init" in sys.argv or "import" in sys.argv or "gc" in sys.argv):
