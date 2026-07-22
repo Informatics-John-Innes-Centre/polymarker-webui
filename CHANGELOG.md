@@ -1,3 +1,5 @@
+# 1.1.5 - 22/07/26
+
 * Fix jobs getting stuck in queue on restart.
 * Add healthcheck API endpoint.
 
