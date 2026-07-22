@@ -24,7 +24,9 @@ class Scheduler:
         """Resubmit all 'GOT' jobs in the cmd_queue to 'SUB'"""
         db = self.db_get()
         with db.cursor() as cursor:
-            result = cursor.execute("UPDATE cmd_queue SET status=? WHERE status=?", ("SUB", "GOT"))
+            cursor.execute(
+                "UPDATE cmd_queue SET status=? WHERE status=?", ("SUB", "GOT")
+            )
             logger.info(f"Resubmitted {cursor.rowcount} job(s)")
             db.commit()
 
