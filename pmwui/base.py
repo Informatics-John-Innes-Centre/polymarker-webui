@@ -25,7 +25,7 @@ def get_version() -> str:
 
 
 def get_references():
-    with get_pool().get_connection() as conn:
+    with get_pool(current_app).get_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
                 "SELECT id, name, display_name, description, example FROM reference"
@@ -75,7 +75,7 @@ def index():
         VALUES (?, ?, ?, ?)
         """
 
-        with get_pool().get_connection() as conn:
+        with get_pool(current_app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
                     db_query, (job_id, reference, email, datetime.datetime.now())
@@ -127,7 +127,7 @@ def about():
 
 @bp.route("/results/<job_id>")
 def result(job_id):
-    with get_pool().get_connection() as conn:
+    with get_pool(current_app).get_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
                 "SELECT reference, email FROM query WHERE uid = %s", (job_id,)

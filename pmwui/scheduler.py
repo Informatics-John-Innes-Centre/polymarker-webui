@@ -24,7 +24,7 @@ class Scheduler:
 
     def db_resubmit_got_jobs(self):
         """Resubmit all 'GOT' jobs in the cmd_queue to 'SUB'"""
-        with get_pool().get_connection() as conn:
+        with get_pool(self.app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
                     "UPDATE cmd_queue SET status=? WHERE status=?", ("SUB", "GOT")
@@ -46,7 +46,7 @@ class Scheduler:
 
             if job is not None:
                 try:
-                    with get_pool().get_connection() as conn:
+                    with get_pool(self.app).get_connection() as conn:
                         self.work(
                             conn,
                             self.app.config["UPLOAD_DIR"],
@@ -81,7 +81,7 @@ class Scheduler:
     def get(self):
         self.sem.acquire(blocking=True)
         try:
-            with get_pool().get_connection() as conn:
+            with get_pool(self.app).get_connection() as conn:
                 with conn.cursor() as cursor:
                     cursor.execute("SELECT * FROM cmd_queue WHERE status=?", ("SUB",))
                     result = cursor.fetchone()
@@ -97,7 +97,7 @@ class Scheduler:
 
     def submit(self, cmd):
         logger.info(f"Submitting job {cmd}")
-        with get_pool().get_connection() as conn:
+        with get_pool(self.app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
                     "INSERT INTO cmd_queue(cmd, status) VALUES (?, ?)", (cmd, "SUB")
@@ -105,13 +105,13 @@ class Scheduler:
                 conn.commit()
 
     def delete(self, cmd):
-        with get_pool().get_connection() as conn:
+        with get_pool(self.app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute("DELETE FROM cmd_queue WHERE id=?", (cmd,))
                 conn.commit()
 
     def update(self, cmd, status):
-        with get_pool().get_connection() as conn:
+        with get_pool(self.app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
                     "UPDATE cmd_queue SET status=? WHERE id=?", (status, cmd)
@@ -119,7 +119,7 @@ class Scheduler:
                 conn.commit()
 
     def qcount(self):
-        with get_pool().get_connection() as conn:
+        with get_pool(self.app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute("SELECT COUNT(*) FROM cmd_queue")
                 qcount = cursor.fetchone()[0]

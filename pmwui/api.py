@@ -10,7 +10,7 @@ bp = Blueprint("api", __name__, url_prefix="/api")
 
 @bp.route("/references", methods=("GET",))
 def api_references():
-    with get_pool().get_connection() as conn:
+    with get_pool(current_app).get_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute("SELECT name FROM reference")
             ref_name_rows = cursor.fetchall()
@@ -53,7 +53,7 @@ def api_submit():
     VALUES (?, ?, ?, ?)
     """
 
-    with get_pool().get_connection() as conn:
+    with get_pool(current_app).get_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
                 db_query, (job_id, job_reference, job_email, datetime.datetime.now())

@@ -18,27 +18,23 @@ else:
 global_pool = None
 
 
-def get_pool() -> mariadb.ConnectionPool:
+def get_pool(app) -> mariadb.ConnectionPool:
     global global_pool
     if global_pool is None:
-        DATABASE_HOST = os.getenv("DATABASE_HOST", "localhost")
-        DATABASE_USER = os.getenv("DATABASE_USER", "polymarker")
-        DATABASE_PASSWORD = os.getenv("DATABASE_PASSWORD", "")
-        DATABASE_NAME = os.getenv("DATABASE_NAME", "polymarker_webui_dev")
         pool = mariadb.ConnectionPool(
             pool_name="polymarker",
             pool_size=5,
-            host=DATABASE_HOST,
-            user=DATABASE_USER,
-            password=DATABASE_PASSWORD,
-            database=DATABASE_NAME,
+            host=app.config["DATABASE_HOST"],
+            user=app.config["DATABASE_USER"],
+            password=app.config["DATABASE_PASSWORD"],
+            database=app.config["DATABASE_NAME"],
         )
         global_pool = pool
     return global_pool
 
 
 def db_init():
-    with get_pool().get_connection() as conn:
+    with get_pool(current_app).get_connection() as conn:
         with conn.cursor() as cursor:
             with current_app.open_resource("schema.sql") as f:
                 schema = f.read().decode("utf-8").splitlines()
@@ -69,7 +65,7 @@ def db_import(filename):
 
         generate_indexes(genome_desc["path"])
 
-        with get_pool().get_connection() as conn:
+        with get_pool(current_app).get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
                     "INSERT INTO reference (name, display_name, path, genome_count, arm_selection, description, example) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -89,7 +85,7 @@ def db_import(filename):
 def db_gc(days):
     time_limit = datetime.datetime.now() - datetime.timedelta(days=days)
 
-    with get_pool().get_connection() as conn:
+    with get_pool(current_app).get_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute("SELECT id, uid, date FROM query")
             entries = cursor.fetchall()

@@ -21,6 +21,10 @@ def create_app(test_config=None):
     load_dotenv()
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY", "dev"),
+        DATABASE_HOST=os.getenv("DATABASE_HOST", "localhost"),
+        DATABASE_USER=os.getenv("DATABASE_USER", "polymarker"),
+        DATABASE_PASSWORD=os.getenv("DATABASE_PASSWORD", ""),
+        DATABASE_NAME=os.getenv("DATABASE_NAME", "polymarker_webui_dev"),
         UPLOAD_DIR=os.path.join(app.instance_path, os.getenv("UPLOAD_DIR", "uploads")),
         RESULTS_DIR=os.path.join(
             app.instance_path, os.getenv("RESULTS_DIR", "results")
