@@ -1,23 +1,20 @@
 import datetime
 import os
 import uuid
+from pmwui.db import get_pool
 
 from flask import Blueprint, jsonify, request, current_app
-
-from pmwui.db import db_get
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
 
 @bp.route("/references", methods=("GET",))
 def api_references():
-    db = db_get()
-    cursor = db.cursor()
-    cursor.execute("SELECT name FROM reference")
-    ref_name_rows = cursor.fetchall()
-
+    with get_pool().get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT name FROM reference")
+            ref_name_rows = cursor.fetchall()
     ref_names = [name[0] for name in ref_name_rows]
-
     return jsonify({"references": ref_names})
 
 
@@ -56,12 +53,12 @@ def api_submit():
     VALUES (?, ?, ?, ?)
     """
 
-    db = db_get()
-    cursor = db.cursor()
-    cursor.execute(
-        db_query, (job_id, job_reference, job_email, datetime.datetime.now())
-    )
-    db.commit()
+    with get_pool().get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                db_query, (job_id, job_reference, job_email, datetime.datetime.now())
+            )
+            conn.commit()
 
     current_app.scheduler.submit(job_id)
     current_app.scheduler.poke()

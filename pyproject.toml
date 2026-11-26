@@ -6,7 +6,7 @@ requires-python = ">= 3.9"
 dependencies = [
     "flask",
     "click",
-    "mariadb",
+    "mariadb[pool]",
     "tomli",
     "flask_mail",
     "markdown",

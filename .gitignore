@@ -177,3 +177,4 @@ cython_debug/
 .vscode/
 genome-descriptions/
 genomes/
+test.sh

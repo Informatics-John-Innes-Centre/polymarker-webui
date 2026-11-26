@@ -13,8 +13,8 @@ from flask import (
     abort,
 )
 from werkzeug.utils import redirect
-from pmwui.db import db_get
 from contextlib import suppress
+from pmwui.db import get_pool
 
 
 bp = Blueprint("base", __name__)
@@ -25,10 +25,12 @@ def get_version() -> str:
 
 
 def get_references():
-    db = db_get()
-    cursor = db.cursor()
-    cursor.execute("SELECT id, name, display_name, description, example FROM reference")
-    references = cursor.fetchall()
+    with get_pool().get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, name, display_name, description, example FROM reference"
+            )
+            references = cursor.fetchall()
 
     proc_ref = []
 
@@ -73,10 +75,12 @@ def index():
         VALUES (?, ?, ?, ?)
         """
 
-        db = db_get()
-        cursor = db.cursor()
-        cursor.execute(db_query, (job_id, reference, email, datetime.datetime.now()))
-        db.commit()
+        with get_pool().get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    db_query, (job_id, reference, email, datetime.datetime.now())
+                )
+                conn.commit()
 
         current_app.scheduler.submit(job_id)
         current_app.scheduler.poke()
@@ -123,10 +127,12 @@ def about():
 
 @bp.route("/results/<job_id>")
 def result(job_id):
-    db = db_get()
-    cursor = db.cursor()
-    cursor.execute("SELECT reference, email FROM query WHERE uid = %s", (job_id,))
-    reference = cursor.fetchone()
+    with get_pool().get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT reference, email FROM query WHERE uid = %s", (job_id,)
+            )
+            reference = cursor.fetchone()
 
     if reference is None:
         abort(404)

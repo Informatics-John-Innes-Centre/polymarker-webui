@@ -8,27 +8,26 @@ logger = logging.getLogger(__name__)
 
 
 def get_reference_cmd_data(db, ref_id):
-    cursor = db.cursor()
-    cursor.execute(
-        "SELECT path, genome_count, arm_selection FROM reference WHERE name = %s",
-        (ref_id,),
-    )
-    reference = cursor.fetchone()
+    with db.cursor() as cursor:
+        cursor.execute(
+            "SELECT path, genome_count, arm_selection FROM reference WHERE name = %s",
+            (ref_id,),
+        )
+        reference = cursor.fetchone()
     return reference
 
 
 def get_query_cmd_data(db, uid):
-    cursor = db.cursor()
-    cursor.execute("SELECT reference, email FROM query WHERE uid = %s", (uid,))
-    reference = cursor.fetchone()
+    with db.cursor() as cursor:
+        cursor.execute("SELECT reference, email FROM query WHERE uid = %s", (uid,))
+        reference = cursor.fetchone()
     return reference
 
 
 def update_query_status(db, uid, status):
-    cursor = db.cursor()
-    cursor.execute("UPDATE query SET status=? WHERE uid=?", (status, uid))
-    db.commit()
-    cursor.close()
+    with db.cursor() as cursor:
+        cursor.execute("UPDATE query SET status=? WHERE uid=?", (status, uid))
+        db.commit()
 
 
 def post_process_masks(src, des):

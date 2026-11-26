@@ -1,4 +1,4 @@
-FROM debian:13.6
+FROM debian:13.8
 
 ENV DEBIAN_FRONTEND=noninteractive
 # default packages 

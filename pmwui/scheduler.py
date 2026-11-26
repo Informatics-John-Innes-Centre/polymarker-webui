@@ -1,6 +1,8 @@
 import threading
-import logging
 import mariadb
+import logging
+import time
+from pmwui.db import get_pool
 
 logger = logging.getLogger(__name__)
 
@@ -15,45 +17,43 @@ class Scheduler:
 
     app = None
 
-    def __init__(self, db_config, app, work):
+    def __init__(self, app, work):
         self.app = app
         self.work = work
         self.workers.append(threading.Thread(target=self.worker))
 
     def db_resubmit_got_jobs(self):
         """Resubmit all 'GOT' jobs in the cmd_queue to 'SUB'"""
-        db = self.db_get()
-        with db.cursor() as cursor:
-            cursor.execute(
-                "UPDATE cmd_queue SET status=? WHERE status=?", ("SUB", "GOT")
-            )
-            logger.info(f"Resubmitted {cursor.rowcount} job(s)")
-            db.commit()
-
-    def db_get(self):
-        db = mariadb.connect(
-            host=self.app.config["DATABASE_HOST"],
-            user=self.app.config["DATABASE_USER"],
-            password=self.app.config["DATABASE_PASSWORD"],
-            database=self.app.config["DATABASE_NAME"],
-        )
-
-        return db
+        with get_pool().get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE cmd_queue SET status=? WHERE status=?", ("SUB", "GOT")
+                )
+                logger.info(f"Resubmitted {cursor.rowcount} job(s)")
+                conn.commit()
 
     def worker(self):
         while self.running:
             logger.info("Scheduler is running")
-            job = self.get()
+            try:
+                job = self.get()
+            except mariadb.ProgrammingError:
+                logger.error(
+                    "Failed to get job for scheduler, database must not be ready."
+                )
+                time.sleep(10)
+                continue
+
             if job is not None:
                 try:
-                    db = self.db_get()
-                    self.work(
-                        db,
-                        self.app.config["UPLOAD_DIR"],
-                        self.app.config["RESULTS_DIR"],
-                        job[1],
-                        self.app,
-                    )
+                    with get_pool().get_connection() as conn:
+                        self.work(
+                            conn,
+                            self.app.config["UPLOAD_DIR"],
+                            self.app.config["RESULTS_DIR"],
+                            job[1],
+                            self.app,
+                        )
                 except Exception:
                     logger.exception(f"An error occured while executing job: {job}.")
                 finally:
@@ -80,50 +80,47 @@ class Scheduler:
 
     def get(self):
         self.sem.acquire(blocking=True)
-        db = self.db_get()
-        cursor = db.cursor()
-        cursor.execute("SELECT * FROM cmd_queue WHERE status=?", ("SUB",))
-        result = cursor.fetchone()
-        if result is not None:
-            cursor.execute(
-                "UPDATE cmd_queue SET status=? WHERE id=?", ("GOT", result[0])
-            )
-            db.commit()
-        cursor.close()
-        db.close()
-        self.sem.release()
+        try:
+            with get_pool().get_connection() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT * FROM cmd_queue WHERE status=?", ("SUB",))
+                    result = cursor.fetchone()
+                    if result is not None:
+                        cursor.execute(
+                            "UPDATE cmd_queue SET status=? WHERE id=?",
+                            ("GOT", result[0]),
+                        )
+                        conn.commit()
+        finally:
+            self.sem.release()
         return result
 
     def submit(self, cmd):
         logger.info(f"Submitting job {cmd}")
-        db = self.db_get()
-        cursor = db.cursor()
-        cursor.execute("INSERT INTO cmd_queue(cmd, status) VALUES (?, ?)", (cmd, "SUB"))
-        db.commit()
-        cursor.close()
-        db.close()
+        with get_pool().get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO cmd_queue(cmd, status) VALUES (?, ?)", (cmd, "SUB")
+                )
+                conn.commit()
 
     def delete(self, cmd):
-        db = self.db_get()
-        cursor = db.cursor()
-        cursor.execute("DELETE FROM cmd_queue WHERE id=?", (cmd,))
-        db.commit()
-        cursor.close()
-        db.close()
+        with get_pool().get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute("DELETE FROM cmd_queue WHERE id=?", (cmd,))
+                conn.commit()
 
     def update(self, cmd, status):
-        db = self.db_get()
-        cursor = db.cursor()
-        cursor.execute("UPDATE cmd_queue SET status=? WHERE id=?", (status, cmd))
-        db.commit()
-        cursor.close()
-        db.close()
+        with get_pool().get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE cmd_queue SET status=? WHERE id=?", (status, cmd)
+                )
+                conn.commit()
 
     def qcount(self):
-        db = self.db_get()
-        cursor = db.cursor()
-        cursor.execute("SELECT COUNT(*) FROM cmd_queue")
-        qcount = cursor.fetchone()[0]
-        cursor.close()
-        db.close()
+        with get_pool().get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT COUNT(*) FROM cmd_queue")
+                qcount = cursor.fetchone()[0]
         return qcount

@@ -1,3 +1,5 @@
+* Using connection pool to avoid exceeding max connection limit.
+
 # 1.1.5 - 22/07/26
 
 * Fix jobs getting stuck in queue on restart.
